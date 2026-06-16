@@ -1,0 +1,229 @@
+﻿#include "RedUnityObject.h"
+
+#include "RedUnityAsset.h"
+#include "RedUnityYamlParser.h"
+
+void URedUnityObject::YamlSerialize(const FRedUnityYamlValue& From)
+{
+	UClass* ThisClass = GetClass();
+	YamlSerialize(ThisClass, this, From);
+}
+
+void URedUnityObject::YamlSerialize(UStruct* ThisType, void* InContainer, const FRedUnityYamlValue& From)
+{
+	URedUnityAsset* OwnerAsset = GetTypedOuter<URedUnityAsset>();
+	
+	const FString FileSourcePath = OwnerAsset ? OwnerAsset->FilePathName : TEXT("Unknown");
+
+	auto GetOrLoadObject = [this, OwnerAsset](const FRedUnityYamlValue& InObjectValue)->URedUnityObject*
+	{
+		if (OwnerAsset && InObjectValue.Has(TEXT("fileID")))
+		{
+			if (URedUnityObject** Result = OwnerAsset->Objects.Find(InObjectValue[TEXT("fileID")]))
+			{
+				return *Result;
+			}
+		}
+		return nullptr;
+	};
+
+	TFunction<void(FProperty*, const FRedUnityYamlValue&, void*,int32)> SetProperty = [this,&SetProperty,&FileSourcePath,&GetOrLoadObject](FProperty* Property, const FRedUnityYamlValue& PropertyValue, void* InContainer,int32 ArrayIndex = 0)
+	{
+		FString PropertyName = Property->GetName();
+
+		auto CheckIsScalar = [&]()
+		{
+			if (!PropertyValue.bIsScalar)
+			{
+				UE_LOG(
+					LogRedUnityImporter,
+					Error,
+					TEXT("Property %s (%s) in %s[%lld] expects a scalar YAML value, but got Object=%d Array=%d Scalar=%d"),
+					*PropertyName,
+					*Property->GetCPPType(),
+					*FileSourcePath,
+					FiledId,
+					PropertyValue.bIsObject,
+					PropertyValue.bIsArray,
+					PropertyValue.bIsScalar);
+
+				ensureMsgf(
+					false,
+					TEXT("Property %s (%s) in %s[%lld] expects a scalar YAML value"),
+					*PropertyName,
+					*Property->GetCPPType(),
+					*FileSourcePath,
+					FiledId);
+
+				return false;
+			}
+			return true;
+		};
+
+		auto CheckIsObject = [&]()
+		{
+			if (!PropertyValue.bIsObject)
+			{
+				UE_LOG(
+					LogRedUnityImporter,
+					Error,
+					TEXT("Property %s (%s) in %s[%lld] expects a scalar YAML value, but got Object=%d Array=%d Scalar=%d"),
+					*PropertyName,
+					*Property->GetCPPType(),
+					*FileSourcePath,
+					FiledId,
+					PropertyValue.bIsObject,
+					PropertyValue.bIsArray,
+					PropertyValue.bIsScalar);
+
+				ensureMsgf(
+					false,
+					TEXT("Property %s (%s) in %s[%lld] expects a object YAML value"),
+					*PropertyName,
+					*Property->GetCPPType(),
+					*FileSourcePath,
+					FiledId);
+
+				return false;
+			}
+			return true;
+		};
+
+
+		if (FFloatProperty* FloatProperty = CastField<FFloatProperty>(Property))
+		{
+			if (CheckIsScalar())
+			{
+				FloatProperty->SetPropertyValue_InContainer(InContainer, PropertyValue,ArrayIndex);
+			}
+		}
+		else if (FDoubleProperty* DoubleProperty = CastField<FDoubleProperty>(Property))
+		{
+			if (CheckIsScalar())
+			{
+				DoubleProperty->SetPropertyValue_InContainer(InContainer, PropertyValue,ArrayIndex);
+			}
+		}
+		else if (FInt64Property* Int64Property = CastField<FInt64Property>(Property))
+		{
+			if (CheckIsScalar())
+			{
+				Int64Property->SetPropertyValue_InContainer(InContainer, PropertyValue,ArrayIndex);
+			}
+		}
+		else if (FIntProperty* IntProperty = CastField<FIntProperty>(Property))
+		{
+			if (CheckIsScalar())
+			{
+				IntProperty->SetPropertyValue_InContainer(InContainer, (int64)PropertyValue,ArrayIndex);
+			}
+		}
+
+		else if (FStrProperty* StrProperty = CastField<FStrProperty>(Property))
+		{
+			if (CheckIsScalar())
+			{
+				StrProperty->SetPropertyValue_InContainer(InContainer, PropertyValue.Scalar,ArrayIndex);
+			}
+		}
+		else if (FNameProperty* NameProperty = CastField<FNameProperty>(Property))
+		{
+			if (CheckIsScalar())
+			{
+				NameProperty->SetPropertyValue_InContainer(InContainer, *PropertyValue.Scalar,ArrayIndex);
+			}
+		}
+		else if (FObjectProperty* ObjectProperty = CastField<FObjectProperty>(Property))
+		{
+			if (CheckIsObject())
+			{
+				ObjectProperty->SetPropertyValue_InContainer(InContainer, GetOrLoadObject(PropertyValue),ArrayIndex);
+			}
+		}
+		else if (FArrayProperty* ArrayProperty = CastField<FArrayProperty>(Property))
+		{
+			FScriptArrayHelper ArrayHelper(ArrayProperty, Property->ContainerPtrToValuePtr<void>(InContainer,ArrayIndex));
+			if (PropertyValue.bIsScalar && ArrayProperty->Inner->IsA<FByteProperty>())
+			{
+				TArray<uint8> Data = PropertyValue;
+				ArrayHelper.EmptyAndAddValues(Data.Num());
+
+				FMemory::Memcpy(
+					ArrayHelper.GetRawPtr(),
+					Data.GetData(),
+					Data.Num());
+			}
+			else if (PropertyValue.bIsArray) 
+			{
+				ArrayHelper.EmptyAndAddValues(PropertyValue.Num());
+			
+				for (int32 PropertyArrayIndex = 0; PropertyArrayIndex < PropertyValue.Num(); ++PropertyArrayIndex)
+				{
+					SetProperty(ArrayProperty->Inner, PropertyValue[PropertyArrayIndex], ArrayHelper.GetRawPtr(PropertyArrayIndex), 0);
+				}
+			}
+			else
+			{
+				UE_LOG(
+					LogRedUnityImporter,
+					Error,
+					TEXT("Property %s (%s) in %s[%lld] expects YAML Array or scalar hex blob for TArray<uint8>, but got Object=%d Array=%d Scalar=%d"),
+					*PropertyName,
+					*Property->GetCPPType(),
+					*FileSourcePath,
+					FiledId,
+					PropertyValue.bIsObject,
+					PropertyValue.bIsArray,
+					PropertyValue.bIsScalar);
+
+				ensureMsgf(
+					false,
+					TEXT("Property %s (%s) expects YAML Array or scalar hex blob"),
+					*PropertyName,
+					*Property->GetCPPType());
+			}
+		}
+		else if (FStructProperty* StructProperty = CastField<FStructProperty>(Property))
+		{
+			if(StructProperty->Struct->UseNativeSerialization())
+			{
+				TArray<uint8> Data = PropertyValue;
+				UScriptStruct::ICppStructOps* TheCppStructOps = StructProperty->Struct->GetCppStructOps();
+				FMemoryReader Ar(Data);
+				TheCppStructOps->Serialize(Ar,StructProperty->ContainerPtrToValuePtr<void>(InContainer,ArrayIndex));
+							}
+			else
+			{
+				YamlSerialize(StructProperty->Struct,StructProperty->ContainerPtrToValuePtr<void>(InContainer,ArrayIndex),PropertyValue);
+			}
+		}
+		else
+		{
+			UE_LOG(LogRedUnityImporter, Error, TEXT("Property %s has unimplemented type %s in %s[%lld]"), *PropertyName, *Property->GetCPPType(), *FileSourcePath, FiledId)
+			ensureMsgf(false, TEXT("Property %s has unimplemented type %s in %s[%lld]"), *PropertyName, *Property->GetCPPType(), *FileSourcePath, FiledId);
+		}
+	};
+	for (TFieldIterator<FProperty> It(ThisType); It; ++It)
+	{
+		FProperty* Property = *It;
+		if (Property->HasMetaData(TEXT("Unity")))
+		{
+			FString PropertyName = Property->GetName();
+
+			if (!From.Has(PropertyName))
+			{
+				continue;
+			}
+
+			const FRedUnityYamlValue& PropertyValue = From[PropertyName];
+			
+			SetProperty(Property, PropertyValue, InContainer , 0);
+		}
+	}
+}
+
+UObject* URedUnityObject::Import(URedUnityImporter* InImporter)
+{
+	unimplemented();
+	return nullptr;
+}
