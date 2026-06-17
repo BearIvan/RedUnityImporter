@@ -1,27 +1,54 @@
 ﻿#include "RedUnityTransform.h"
 
-#include "Chaos/PBDRigidClusteringAlgo.h"
-#include "Chaos/PBDSuspensionConstraintData.h"
 
-FRedUnityQuat::operator FQuat() const
+void URedUnityTransform::ImportComponent(AActor* Parent)
 {
-	FMatrix Basis(
-	FPlane(0, 0, 1, 0), // UE X = Unity Z
-	FPlane(1, 0, 0, 0), // UE Y = Unity X
-	FPlane(0, 1, 0, 0), // UE Z = Unity Y
-	FPlane(0, 0, 0, 1)
-	);
+	Parent->Modify();
 
-	const FMatrix UnityMatrix = FQuatRotationMatrix(FQuat(x,y,z,w));
-	
-	FMatrix UERot =
-		Basis * UnityMatrix * Basis.Inverse();
-	
-	return UnityMatrix.ToQuat();
+	USceneComponent* Component = Parent->GetRootComponent();
+
+	if (!Component)
+	{
+		const FName ComponentName = MakeUniqueObjectName(
+			Parent,
+			USceneComponent::StaticClass(),
+			*FString::Printf(TEXT("UnityTransform")));
+
+		Component = NewObject<USceneComponent>(
+			Parent,
+			USceneComponent::StaticClass(),
+			ComponentName,
+			RF_Transactional);
+
+		Parent->SetRootComponent(Component);
+		Parent->AddInstanceComponent(Component);
+		Component->RegisterComponent();
+	}
+
+	ImportedComponent = Component;
+
+	ImportedComponent->Modify();
+
+	ImportedComponent->SetRelativeTransform(GetTransform());
+
+	if (USceneComponent* InParent = GetParentComponent())
+	{
+		ImportedComponent->AttachToComponent(InParent, FAttachmentTransformRules::KeepRelativeTransform);
+	}
+
 }
-
 
 FTransform URedUnityTransform::GetTransform() const
 {
 	return FTransform(m_LocalRotation,(FVector)m_LocalPosition*100.f, m_LocalScale);;
 }
+
+USceneComponent* URedUnityTransform::GetParentComponent()
+{
+	if ( m_Father)
+	{
+		return m_Father->ImportedComponent? m_Father->ImportedComponent : m_Father->GetParentComponent();
+	}
+	return nullptr;
+}
+

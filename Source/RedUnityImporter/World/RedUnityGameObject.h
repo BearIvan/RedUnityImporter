@@ -24,7 +24,7 @@ class REDUNITYIMPORTER_API URedUnityGameObject : public URedUnityObject
 {
 	GENERATED_BODY()
 public:
-	AActor* ImportToWorld(UWorld* To, AActor* Parent = nullptr);
+	AActor* ImportToWorld(UWorld* To);
 	
 	template<typename T> 
 	T* FindComponentByClass() const
@@ -48,4 +48,7 @@ public:
 	
 	UPROPERTY(Transient);
 	AActor* ImportedActor = nullptr;
+	
+	UPROPERTY(Transient);
+	bool bSkip = false;
 };

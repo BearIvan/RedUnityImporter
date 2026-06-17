@@ -3,59 +3,6 @@
 #include "RedUnityComponent.h"
 #include "RedUnityTransform.generated.h"
 
-USTRUCT()
-struct FRedUnityVector
-{
-	GENERATED_BODY()
-
-	UPROPERTY(meta=(Unity))
-	float x;
-	
-	UPROPERTY(meta=(Unity))
-	float y;
-	
-	UPROPERTY(meta=(Unity))
-	float z;
-	
-	operator FVector() const
-	{
-		return FVector(z, x, y);
-	}
-};
-
-
-USTRUCT()
-struct FRedUnityQuat
-{
-	GENERATED_BODY()
-
-	UPROPERTY(meta=(Unity))
-	float x;
-	
-	UPROPERTY(meta=(Unity))
-	float y;
-	
-	UPROPERTY(meta=(Unity))
-	float z;
-	
-	UPROPERTY(meta=(Unity))
-	float w;
-	
-	operator FQuat() const;
-	
-};
-
-USTRUCT()
-struct FRedUnityVector2
-{
-	GENERATED_BODY();
-
-	UPROPERTY(meta=(Unity))
-	float x = 0.0f;
-
-	UPROPERTY(meta=(Unity))
-	float y = 0.0f;
-};
 
 /**
  * 
@@ -65,16 +12,20 @@ class REDUNITYIMPORTER_API URedUnityTransform : public URedUnityComponent
 {
 		GENERATED_BODY()
 public:
+	virtual void ImportComponent(AActor* Parent) override;
+	
 	FTransform GetTransform() const;
+	
+	USceneComponent* GetParentComponent();
 	
 	UPROPERTY(Transient, meta = (Unity))
 	TArray<URedUnityTransform*> m_Children;
 	
 	UPROPERTY(Transient, meta = (Unity))
-	URedUnityTransform* m_Father;
+	URedUnityTransform* m_Father = nullptr;
 	
 	UPROPERTY(Transient, meta = (Unity))
-	URedUnityGameObject* m_GameObject;
+	URedUnityGameObject* m_GameObject = nullptr;
 	
 	UPROPERTY(Transient, meta = (Unity))
 	FRedUnityVector m_LocalPosition;
@@ -84,6 +35,9 @@ public:
 	
 	UPROPERTY(Transient, meta = (Unity))
 	FRedUnityVector m_LocalScale;
+	
+	UPROPERTY(Transient)
+	USceneComponent* ImportedComponent = nullptr;
 };
 
 UCLASS(meta = (UnityClassId = 224))

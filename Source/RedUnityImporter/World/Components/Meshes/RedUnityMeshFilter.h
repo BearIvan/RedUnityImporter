@@ -11,6 +11,8 @@ class REDUNITYIMPORTER_API URedUnityMeshFilter : public URedUnityComponent
 {
 	GENERATED_BODY()
 public:
+	virtual void ImportComponent(AActor* Parent) override;
+	
 	UStaticMesh* GetMesh() const;
 	
 	UPROPERTY(meta=(Unity))

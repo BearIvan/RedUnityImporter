@@ -4,6 +4,60 @@
 class URedUnityAsset;
 
 USTRUCT()
+struct FRedUnityVector
+{
+	GENERATED_BODY()
+
+	UPROPERTY(meta=(Unity))
+	float x;
+	
+	UPROPERTY(meta=(Unity))
+	float y;
+	
+	UPROPERTY(meta=(Unity))
+	float z;
+	
+	operator FVector() const
+	{
+		return FVector(z, x, y);
+	}
+};
+
+
+USTRUCT()
+struct FRedUnityQuat
+{
+	GENERATED_BODY()
+
+	UPROPERTY(meta=(Unity))
+	float x;
+	
+	UPROPERTY(meta=(Unity))
+	float y;
+	
+	UPROPERTY(meta=(Unity))
+	float z;
+	
+	UPROPERTY(meta=(Unity))
+	float w;
+	
+	operator FQuat() const;
+	
+};
+
+USTRUCT()
+struct FRedUnityVector2
+{
+	GENERATED_BODY();
+
+	UPROPERTY(meta=(Unity))
+	float x = 0.0f;
+
+	UPROPERTY(meta=(Unity))
+	float y = 0.0f;
+};
+
+USTRUCT()
 struct FRedUnityAssetReference
 {
 	GENERATED_BODY()

@@ -2,6 +2,11 @@
 
 #include "Core/RedUnityImporterSubsystem.h"
 
+void URedUnityMeshFilter::ImportComponent(AActor* Parent)
+{
+	Super::ImportComponent(Parent);
+}
+
 UStaticMesh* URedUnityMeshFilter::GetMesh() const
 {
 	if (URedUnityImporterSubsystem* ImporterSubsystem = GetTypedOuter<URedUnityImporterSubsystem>())

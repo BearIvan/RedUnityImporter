@@ -14,5 +14,7 @@ class REDUNITYIMPORTER_API URedUnityComponent : public URedUnityObject
 {
 	GENERATED_BODY()
 public:
+	virtual void ImportComponent(AActor* Parent);
+	
 	
 };

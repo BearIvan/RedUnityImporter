@@ -3,6 +3,25 @@
 #include "RedUnityAsset.h"
 #include "RedUnityYamlParser.h"
 
+
+FRedUnityQuat::operator FQuat() const
+{
+	FMatrix Basis(
+	FPlane(0, 0, 1, 0), // UE X = Unity Z
+	FPlane(1, 0, 0, 0), // UE Y = Unity X
+	FPlane(0, 1, 0, 0), // UE Z = Unity Y
+	FPlane(0, 0, 0, 1)
+	);
+
+	const FMatrix UnityMatrix = FQuatRotationMatrix(FQuat(x,y,z,w));
+	
+	FMatrix UERot =
+		Basis * UnityMatrix * Basis.Inverse();
+	
+	return UERot.ToQuat();
+}
+
+
 void URedUnityObject::YamlSerialize(const FRedUnityYamlValue& From)
 {
 	UClass* ThisClass = GetClass();
