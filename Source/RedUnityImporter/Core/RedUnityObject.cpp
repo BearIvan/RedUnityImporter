@@ -1,7 +1,9 @@
 ﻿#include "RedUnityObject.h"
 
 #include "RedUnityAsset.h"
+#include "RedUnityImporterSubsystem.h"
 #include "RedUnityYamlParser.h"
+#include "Importer/RedUnityImporter.h"
 
 
 FRedUnityQuat::operator FQuat() const
@@ -22,6 +24,33 @@ FRedUnityQuat::operator FQuat() const
 }
 
 
+URedUnityObject* FRedUnityAssetReference::GetObject(URedUnityObject* From) const
+{
+	if (guid.IsValid())
+	{
+		if (URedUnityImporterSubsystem* OwnerSubsystem = From->GetTypedOuter<URedUnityImporterSubsystem>())
+		{
+			if (URedUnityImporter* RedUnityImporter = OwnerSubsystem->AssetsByGuid.FindRef(guid))
+			{
+				if (URedUnityAsset* Asset = RedUnityImporter->GetOrLoadAsset())
+				{
+					return Asset->GetObject(fileID);
+				}
+			}
+		}
+		
+	}
+	else
+	{
+		if (URedUnityAsset* Asset = From->GetTypedOuter<URedUnityAsset>())
+		{
+			return Asset->GetObject(fileID);
+		}
+	}
+	return nullptr;
+	
+}
+
 void URedUnityObject::YamlSerialize(const FRedUnityYamlValue& From)
 {
 	UClass* ThisClass = GetClass();
@@ -31,18 +60,28 @@ void URedUnityObject::YamlSerialize(const FRedUnityYamlValue& From)
 void URedUnityObject::YamlSerialize(UStruct* ThisType, void* InContainer, const FRedUnityYamlValue& From)
 {
 	URedUnityAsset* OwnerAsset = GetTypedOuter<URedUnityAsset>();
-	
+	URedUnityImporterSubsystem* OwnerSubsystem = GetTypedOuter<URedUnityImporterSubsystem>();
 	const FString FileSourcePath = OwnerAsset ? OwnerAsset->FilePathName : TEXT("Unknown");
 
-	auto GetOrLoadObject = [this, OwnerAsset](const FRedUnityYamlValue& InObjectValue)->URedUnityObject*
+	auto GetOrLoadObject = [this, OwnerAsset, &OwnerSubsystem](const FRedUnityYamlValue& InObjectValue)->URedUnityObject*
 	{
 		if (OwnerAsset && InObjectValue.Has(TEXT("fileID")))
 		{
-			if (URedUnityObject** Result = OwnerAsset->Objects.Find(InObjectValue[TEXT("fileID")]))
+			if (InObjectValue.Has(TEXT("guid")))
 			{
-				return *Result;
+				if (URedUnityImporter* RedUnityImporter = OwnerSubsystem->AssetsByGuid.FindRef(InObjectValue[TEXT("guid")]))
+				{
+					if (URedUnityAsset* Asset = RedUnityImporter->GetOrLoadAsset())
+					{
+						return Asset->GetObject(InObjectValue[TEXT("fileID")]);
+					}
+				}
+				return nullptr;
 			}
+			return  OwnerAsset->Objects.FindRef(InObjectValue[TEXT("fileID")]);
 		}
+		
+	
 		return nullptr;
 	};
 
@@ -210,7 +249,7 @@ void URedUnityObject::YamlSerialize(UStruct* ThisType, void* InContainer, const 
 				UScriptStruct::ICppStructOps* TheCppStructOps = StructProperty->Struct->GetCppStructOps();
 				FMemoryReader Ar(Data);
 				TheCppStructOps->Serialize(Ar,StructProperty->ContainerPtrToValuePtr<void>(InContainer,ArrayIndex));
-							}
+			}
 			else
 			{
 				YamlSerialize(StructProperty->Struct,StructProperty->ContainerPtrToValuePtr<void>(InContainer,ArrayIndex),PropertyValue);
@@ -222,6 +261,7 @@ void URedUnityObject::YamlSerialize(UStruct* ThisType, void* InContainer, const 
 			ensureMsgf(false, TEXT("Property %s has unimplemented type %s in %s[%lld]"), *PropertyName, *Property->GetCPPType(), *FileSourcePath, FiledId);
 		}
 	};
+	
 	for (TFieldIterator<FProperty> It(ThisType); It; ++It)
 	{
 		FProperty* Property = *It;

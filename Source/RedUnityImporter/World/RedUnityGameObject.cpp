@@ -12,6 +12,21 @@ AActor* URedUnityGameObject::ImportToWorld(UWorld* WorkingWorld)
 		return ImportedActor;
 	}
 	
+	if (!ensure(!m_CorrespondingSourceObject))
+	{
+		return nullptr;
+	}
+	
+	if (!ensure(!m_PrefabInstance))
+	{
+		return nullptr;
+	}
+	
+	if (!ensure(!m_PrefabAsset))
+	{
+		return nullptr;
+	}
+	
 	FActorSpawnParameters SpawnParameters = {};
 	SpawnParameters.InitialActorLabel = m_Name;
 	FTransform Transform;

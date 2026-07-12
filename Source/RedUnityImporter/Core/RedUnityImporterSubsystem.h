@@ -6,6 +6,7 @@
 class URedUnityImporter;
 class URedUnityAsset;
 class URedUnityObject;
+struct FRedUnityMeshLODGroupImportData;
 
 
 

@@ -14,9 +14,13 @@ public:
 	virtual void ImportComponent(AActor* Parent) override;
 	
 	UStaticMesh* GetMesh() const;
+	void SetOverrideMesh(UStaticMesh* InOverrideMesh);
 	
 	UPROPERTY(meta=(Unity))
 	FRedUnityAssetReference m_Mesh;
+
+	UPROPERTY(Transient)
+	UStaticMesh* OverrideMesh = nullptr;
 	
 	
 };

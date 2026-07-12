@@ -1,16 +1,78 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
-
-
-#include "RedUnityMesh.h"
+﻿#include "RedUnityMesh.h"
 
 #include "StaticMeshAttributes.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Importer/RedUnityImporter.h"
-#include "PhysicsEngine/BodySetup.h"
+
 
 UObject* URedUnityMesh::Import(URedUnityImporter* InImporter)
 {
-	
+	FString PackagePath = InImporter->GetPackagePath();
+	FString ObjectName = InImporter->GetObjectName();
+
+	UPackage* AssetPackage = CreatePackage(*PackagePath);
+	UStaticMesh* StaticMesh = NewObject<UStaticMesh>(AssetPackage, *ObjectName, RF_Public | RF_Standalone);
+
+	if (!ensure(StaticMesh))
+	{
+		return nullptr;
+	}
+
+	StaticMesh->PreEditChange(nullptr);
+	FAssetRegistryModule::AssetCreated(StaticMesh);
+
+	{
+		BuildStaticMeshLOD(StaticMesh, 0);
+	}
+
+	StaticMesh->CreateBodySetup();
+
+	StaticMesh->Build();
+	StaticMesh->PostEditChange();
+	StaticMesh->Modify();
+
+	return StaticMesh;
+}
+
+
+
+
+void URedUnityMesh::BuildStaticMeshLOD(UStaticMesh* StaticMesh, int32 LODIndex)
+{
+	if (!StaticMesh)
+	{
+		return;
+	}
+
+	while (StaticMesh->GetNumSourceModels() <= LODIndex)
+	{
+		StaticMesh->AddSourceModel();
+	}
+
+	FMeshDescription* MeshDescription = StaticMesh->CreateMeshDescription(LODIndex);
+	if (!MeshDescription)
+	{
+		return;
+	}
+
+	if (!AppendToMeshDescription(StaticMesh, *MeshDescription, LODIndex, 0, FTransform::Identity))
+	{
+		return;
+	}
+
+	StaticMesh->CommitMeshDescription(LODIndex);
+
+	FStaticMeshSourceModel& SourceModel = StaticMesh->GetSourceModel(LODIndex);
+	SourceModel.BuildSettings.bRecomputeNormals = false;
+	SourceModel.BuildSettings.bRecomputeTangents = false;
+	SourceModel.BuildSettings.bGenerateLightmapUVs = true;
+	SourceModel.BuildSettings.SrcLightmapIndex = 0;
+	SourceModel.BuildSettings.DstLightmapIndex = 1;
+	SourceModel.BuildSettings.MinLightmapResolution = 128;
+}
+
+bool URedUnityMesh::AppendToMeshDescription(UStaticMesh* StaticMesh, FMeshDescription& MeshDescription, int32 LODIndex, int32 PartIndex, const FTransform& Transform)
+{
 	auto GetUnityIndexSize = [this]
 	{
 		return m_IndexFormat == 1 ? sizeof(uint32) : sizeof(uint16);
@@ -29,27 +91,8 @@ UObject* URedUnityMesh::Import(URedUnityImporter* InImporter)
 		FMemory::Memcpy(&Index, m_IndexBuffer.GetData() + ByteOffset, sizeof(uint16));
 		return Index;
 	};
-	
-	const FString PackageName = InImporter->GetPackagePath();
-	UPackage* AssetPackage = CreatePackage(*PackageName);
-	UStaticMesh* StaticMesh = NewObject<UStaticMesh>(AssetPackage, *FPaths::GetBaseFilename(PackageName), RF_Public | RF_Standalone);
 
-	if (!ensure(StaticMesh))
-	{
-		return nullptr;
-	}
-	
-	StaticMesh->PreEditChange(nullptr);
-	FAssetRegistryModule::AssetCreated(StaticMesh);
-	FStaticMeshSourceModel& SourceModel = StaticMesh->AddSourceModel();
-
-	FMeshDescription* MeshDescription = StaticMesh->CreateMeshDescription(0);
-	if (!MeshDescription)
-	{
-		return nullptr;
-	}
-
-	FStaticMeshAttributes StaticMeshAttributes(*MeshDescription);
+	FStaticMeshAttributes StaticMeshAttributes(MeshDescription);
 	StaticMeshAttributes.Register();
 
 	TVertexAttributesRef<FVector3f> VertexPositions =
@@ -92,9 +135,9 @@ UObject* URedUnityMesh::Import(URedUnityImporter* InImporter)
 
 	for (int32 VertexIndex = 0; VertexIndex < Vertices.Num(); ++VertexIndex)
 	{
-		const FVertexID VertexID = MeshDescription->CreateVertex();
+		const FVertexID VertexID = MeshDescription.CreateVertex();
 		VertexIDs[VertexIndex] = VertexID;
-		VertexPositions[VertexID] = Vertices[VertexIndex].Position;
+		VertexPositions[VertexID] = FVector3f(Transform.TransformPosition(FVector(Vertices[VertexIndex].Position)));
 	}
 
 	TArray<FStaticMaterial> Materials;
@@ -115,10 +158,10 @@ UObject* URedUnityMesh::Import(URedUnityImporter* InImporter)
 		}
 
 		const FPolygonGroupID PolygonGroupID =
-			MeshDescription->CreatePolygonGroup();
+			MeshDescription.CreatePolygonGroup();
 
 		const FName MaterialSlotName =
-			*FString::Printf(TEXT("mat_%d"), SubMeshIndex);
+			*FString::Printf(TEXT("lod_%d_part_%d_mat_%d"), LODIndex, PartIndex, SubMeshIndex);
 
 		PolygonGroupMaterialSlotNames[PolygonGroupID] = MaterialSlotName;
 
@@ -175,14 +218,16 @@ UObject* URedUnityMesh::Import(URedUnityImporter* InImporter)
 
 				const FVertexID VertexID = VertexIDs[UnityVertexIndex];
 				const FVertexInstanceID VertexInstanceID =
-					MeshDescription->CreateVertexInstance(VertexID);
+					MeshDescription.CreateVertexInstance(VertexID);
 
 				VertexInstanceIDs[CornerIndex] = VertexInstanceID;
 
 				const FRedUnityDecodedVertex& V = Vertices[UnityVertexIndex];
 
-				VertexInstanceNormals[VertexInstanceID] = V.Normal;
-				VertexInstanceTangents[VertexInstanceID] = V.Tangent;
+				VertexInstanceNormals[VertexInstanceID] =
+					FVector3f(Transform.TransformVectorNoScale(FVector(V.Normal)).GetSafeNormal());
+				VertexInstanceTangents[VertexInstanceID] =
+					FVector3f(Transform.TransformVectorNoScale(FVector(V.Tangent)).GetSafeNormal());
 				VertexInstanceBinormalSigns[VertexInstanceID] = V.BinormalSign;
 				VertexInstanceColors[VertexInstanceID] = FVector4f(V.Color);
 
@@ -199,7 +244,7 @@ UObject* URedUnityMesh::Import(URedUnityImporter* InImporter)
 
 			TArray<FEdgeID> NewEdgeIDs;
 			const FPolygonID PolygonID =
-				MeshDescription->CreatePolygon(
+				MeshDescription.CreatePolygon(
 					PolygonGroupID,
 					VertexInstanceIDs,
 					&NewEdgeIDs);
@@ -211,22 +256,22 @@ UObject* URedUnityMesh::Import(URedUnityImporter* InImporter)
 		}
 	}
 
-	StaticMesh->SetStaticMaterials(Materials);
-	StaticMesh->CommitMeshDescription(0);
+	if (StaticMesh)
+	{
+		StaticMesh->GetStaticMaterials().Append(Materials);
+		if (StaticMesh->GetNumSourceModels() > LODIndex)
+		{
+			FStaticMeshSourceModel& SourceModel = StaticMesh->GetSourceModel(LODIndex);
+			SourceModel.BuildSettings.bRecomputeNormals = false;
+			SourceModel.BuildSettings.bRecomputeTangents = false;
+			SourceModel.BuildSettings.bGenerateLightmapUVs = true;
+			SourceModel.BuildSettings.SrcLightmapIndex = 0;
+			SourceModel.BuildSettings.DstLightmapIndex = 1;
+			SourceModel.BuildSettings.MinLightmapResolution = 128;
+		}
+	}
 
-	SourceModel.BuildSettings.bRecomputeNormals = false;
-	SourceModel.BuildSettings.bRecomputeTangents = false;
-	SourceModel.BuildSettings.bGenerateLightmapUVs = true;
-	SourceModel.BuildSettings.SrcLightmapIndex = 0;
-	SourceModel.BuildSettings.DstLightmapIndex = 1;
-	SourceModel.BuildSettings.MinLightmapResolution = 128;
-
-	StaticMesh->CreateBodySetup();
-	StaticMesh->Build();
-	StaticMesh->PostEditChange();
-	StaticMesh->Modify();
-
-	return StaticMesh;
+	return true;
 }
 
 void URedUnityMesh::DecodeUnityVertices(TArray<FRedUnityDecodedVertex>& OutVertices)

@@ -11,15 +11,18 @@ class REDUNITYIMPORTER_API URedUnityImporter : public URedUnityObject
 {
 	GENERATED_BODY()
 public:
-	virtual UObject*	LoadOrImport	() PURE_VIRTUAL(URedUnityImporter::LoadOrImport,return nullptr; );
-			FString		GetPackagePath	() const;
-			FString		GetObjectName	() const;
-			FString		GetObjectPath	() const;
-	URedUnityAsset*		GetOrLoadAsset	();
+	virtual UObject*			LoadOrImport	() PURE_VIRTUAL(URedUnityImporter::LoadOrImport,return nullptr; );
+			FString				GetPackagePath	() const;
+			FString				GetObjectName	() const;
+			FString				GetObjectPath	() const;
+	virtual URedUnityAsset*		GetOrLoadAsset	();
 	
 	UPROPERTY()
 	URedUnityAsset* UnityAsset = nullptr;
 	
 	UPROPERTY()
 	FString FileName;
+	
+	UPROPERTY()
+	FGuid Guid;
 };

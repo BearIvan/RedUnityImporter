@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "RedUnityObject.generated.h"
+struct FRedUnityYamlValue;
 
 class URedUnityAsset;
 
@@ -70,7 +71,12 @@ struct FRedUnityAssetReference
 	
 	UPROPERTY(meta=(Unity))
 	int32 type;
+	
+	operator bool() const { return fileID != 0; }
+	
+	URedUnityObject* GetObject(URedUnityObject*From) const;
 };
+
 
 /**
  *
@@ -85,6 +91,14 @@ public:
 	virtual UObject*	Import			(class URedUnityImporter* InImporter);
 
 public:
+	UPROPERTY(Transient,meta=(Unity))
+	URedUnityObject* m_CorrespondingSourceObject = nullptr;
+	
+	UPROPERTY(Transient,meta=(Unity))
+	class URedUnityPrefabInstance* m_PrefabInstance = nullptr;
+	
+	UPROPERTY(Transient,meta=(Unity))
+	FRedUnityAssetReference m_PrefabAsset;
 	
 	UPROPERTY(Transient)
 	int64 FiledId = INDEX_NONE;

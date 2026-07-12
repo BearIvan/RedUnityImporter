@@ -2,6 +2,7 @@
 
 #include "ObjectTools.h"
 #include "PackageTools.h"
+#include "Core/RedUnityAsset.h"
 #include "Core/RedUnityImporterSubsystem.h"
 
 FString URedUnityImporter::GetPackagePath() const
@@ -38,5 +39,11 @@ URedUnityAsset* URedUnityImporter::GetOrLoadAsset()
 	{
 		UnityAsset = Subsystem->LoadAsset(FileName);
 	}
+	
+	if (UnityAsset)
+	{
+		UnityAsset->Guid = Guid;
+	}
+	
 	return UnityAsset;
 }

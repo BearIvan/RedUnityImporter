@@ -11,6 +11,7 @@ UObject* URedUnityNativeImporter::LoadOrImport()
 	}
 	
 	FString ObjectPath =  GetObjectPath();
+	
 	ImportedObject = LoadObject<UObject>(nullptr,ObjectPath);
 	
 	if (ImportedObject)

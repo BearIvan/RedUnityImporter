@@ -3,8 +3,10 @@
 #pragma once
 
 #include "Core/RedUnityObject.h"
+#include "Engine/AssetUserData.h"
 #include "RedUnityMesh.generated.h"
 
+struct FMeshDescription;
 
 struct FRedUnityDecodedVertex
 {
@@ -82,6 +84,106 @@ struct FRedUnityVertexData
 	TArray<uint8> _typelessdata;
 };
 
+USTRUCT()
+struct FRedUnityMeshLODGroupEntry
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category="RedUnity")
+	FGuid SourceMeshGuid;
+
+	UPROPERTY(EditAnywhere, Category="RedUnity")
+	int64 SourceMeshFileID = INDEX_NONE;
+
+	UPROPERTY(EditAnywhere, Category="RedUnity")
+	int32 LODIndex = INDEX_NONE;
+
+	UPROPERTY(EditAnywhere, Category="RedUnity")
+	float ScreenRelativeHeight = 0.0f;
+
+	UPROPERTY(EditAnywhere, Category="RedUnity")
+	FTransform SourceToTargetTransform = FTransform::Identity;
+
+	static bool AreTransformsIdentical(const FTransform& A, const FTransform& B)
+	{
+		return A.GetTranslation() == B.GetTranslation()
+			&& A.GetRotation() == B.GetRotation()
+			&& A.GetScale3D() == B.GetScale3D();
+	}
+
+	bool operator==(const FRedUnityMeshLODGroupEntry& Other) const
+	{
+		return SourceMeshGuid == Other.SourceMeshGuid
+			&& SourceMeshFileID == Other.SourceMeshFileID
+			&& LODIndex == Other.LODIndex
+			&& ScreenRelativeHeight == Other.ScreenRelativeHeight
+			&& AreTransformsIdentical(SourceToTargetTransform, Other.SourceToTargetTransform);
+	}
+};
+
+FORCEINLINE uint32 GetRedUnityTransformHash(const FTransform& Transform)
+{
+	const FVector Translation = Transform.GetTranslation();
+	const FQuat Rotation = Transform.GetRotation();
+	const FVector Scale = Transform.GetScale3D();
+
+	uint32 Hash = GetTypeHash(Translation.X);
+	Hash = HashCombineFast(Hash, GetTypeHash(Translation.Y));
+	Hash = HashCombineFast(Hash, GetTypeHash(Translation.Z));
+	Hash = HashCombineFast(Hash, GetTypeHash(Rotation.X));
+	Hash = HashCombineFast(Hash, GetTypeHash(Rotation.Y));
+	Hash = HashCombineFast(Hash, GetTypeHash(Rotation.Z));
+	Hash = HashCombineFast(Hash, GetTypeHash(Rotation.W));
+	Hash = HashCombineFast(Hash, GetTypeHash(Scale.X));
+	Hash = HashCombineFast(Hash, GetTypeHash(Scale.Y));
+	Hash = HashCombineFast(Hash, GetTypeHash(Scale.Z));
+	return Hash;
+}
+
+FORCEINLINE uint32 GetTypeHash(const FRedUnityMeshLODGroupEntry& Entry)
+{
+	uint32 Hash = GetTypeHash(Entry.SourceMeshGuid);
+	Hash = HashCombineFast(Hash, GetTypeHash(Entry.SourceMeshFileID));
+	Hash = HashCombineFast(Hash, GetTypeHash(Entry.LODIndex));
+	Hash = HashCombineFast(Hash, GetTypeHash(Entry.ScreenRelativeHeight));
+	Hash = HashCombineFast(Hash, GetRedUnityTransformHash(Entry.SourceToTargetTransform));
+	return Hash;
+}
+
+UCLASS()
+class REDUNITYIMPORTER_API URedUnityMeshLODGroupUserData : public UAssetUserData
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(EditAnywhere, Category="RedUnity")
+	TArray<FRedUnityMeshLODGroupEntry> LODs;
+};
+
+USTRUCT()
+struct FRedUnityMeshLODGroupImportData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient)
+	TArray<FRedUnityMeshLODGroupEntry> LODs;
+
+	bool operator==(const FRedUnityMeshLODGroupImportData& Other) const
+	{
+		return LODs == Other.LODs;
+	}
+};
+
+FORCEINLINE uint32 GetTypeHash(const FRedUnityMeshLODGroupImportData& ImportData)
+{
+	uint32 Hash = GetTypeHash(ImportData.LODs.Num());
+	for (const FRedUnityMeshLODGroupEntry& LOD : ImportData.LODs)
+	{
+		Hash = HashCombineFast(Hash, GetTypeHash(LOD));
+	}
+	return Hash;
+}
+
 /**
  * 
  */
@@ -92,10 +194,12 @@ class REDUNITYIMPORTER_API URedUnityMesh : public URedUnityObject
 
 public:
 	
-	virtual UObject* Import				(URedUnityImporter* InImporter) override;
+	virtual UObject*		Import				(URedUnityImporter* InImporter) override;
+			void			BuildStaticMeshLOD	(UStaticMesh* StaticMesh, int32 LODIndex);
+			bool			AppendToMeshDescription(UStaticMesh* StaticMesh, FMeshDescription& MeshDescription, int32 LODIndex, int32 PartIndex, const FTransform& Transform);
 private:
 	
-			void	DecodeUnityVertices	(TArray<FRedUnityDecodedVertex>& OutVertices);
+			void			DecodeUnityVertices	(TArray<FRedUnityDecodedVertex>& OutVertices);
 public:
 	UPROPERTY(Transient, meta=(Unity))
 	int32 m_IndexFormat = 0;

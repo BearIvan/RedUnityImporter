@@ -4,6 +4,8 @@
 #include "RedUnityObject.h"
 #include "RedUnityYamlParser.h"
 #include "Importer/RedUnityImporter.h"
+#include "Importer/RedUnityNativeImporter.h"
+#include "Resources/RedUnityMesh.h"
 #include "World/RedUnityWorld.h"
 
 void URedUnityImporterSubsystem::Clear()
@@ -98,7 +100,9 @@ void URedUnityImporterSubsystem::SetProjectPath(const FString& Path)
 					URedUnityImporter* Importer = ::NewObject<URedUnityImporter>(this, Class);
 					Importer->FileName = FPaths::GetBaseFilename(MetaFile,false);
 					Importer->YamlSerialize(Parser.Root[Key]);
-					AssetsByGuid.Add(Parser.Root[TEXT("guid")], Importer);
+					FGuid InGuid = Parser.Root[TEXT("guid")];
+					AssetsByGuid.Add(InGuid, Importer);
+					Importer->Guid = InGuid;
 				}
 			}
 		}

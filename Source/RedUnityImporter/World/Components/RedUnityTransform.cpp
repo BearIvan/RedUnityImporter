@@ -4,7 +4,22 @@
 void URedUnityTransform::ImportComponent(AActor* Parent)
 {
 	Parent->Modify();
-
+	
+	if (!ensure(!m_CorrespondingSourceObject))
+	{
+		return;
+	}
+	
+	if (!ensure(!m_PrefabInstance))
+	{
+		return;
+	}
+	
+	if (!ensure(!m_PrefabAsset))
+	{
+		return;
+	}
+	
 	USceneComponent* Component = Parent->GetRootComponent();
 
 	if (!Component)
