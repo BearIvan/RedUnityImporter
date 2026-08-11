@@ -41,10 +41,15 @@ void URedUnityMeshRenderer::ImportComponent(AActor* Parent)
 		UStaticMeshComponent::StaticClass(),
 		ComponentName,
 		RF_Transactional);
+	SetImportedObject(ImportedComponent);
 
 	ImportedComponent->Modify();
 	//ImportedComponent->SetMobility(EComponentMobility::Static);
 	ImportedComponent->SetStaticMesh(MeshFilter->GetMesh());
+	ImportedComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ImportedComponent->SetGenerateOverlapEvents(false);
+	ImportedComponent->SetVisibility(m_Enabled != 0, true);
+	ImportedComponent->SetHiddenInGame(m_Enabled == 0);
 
 	Parent->SetRootComponent(ImportedComponent);
 	Parent->AddInstanceComponent(ImportedComponent);

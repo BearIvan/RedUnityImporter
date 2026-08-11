@@ -26,6 +26,8 @@ public class RedUnityImporter : ModuleRules
 				"BlueprintGraph",
 			}
 		);
+		// Imported assets and world components reference runtime Udon types.
+		PublicDependencyModuleNames.Add("RedUnityGame");
 
 		PublicIncludePaths.Add(ModuleDirectory);
 
@@ -57,7 +59,13 @@ public class RedUnityImporter : ModuleRules
 				"Vorbis",
 				"VorbisFile",
 				"AudioEditor",
-				"BSPUtils", "BlueprintEditorLibrary"
+				"AudioMixer",
+				"MediaAssets",
+				"AssetRegistry",
+				"BSPUtils", "BlueprintEditorLibrary",
+				"Json",
+				"LevelEditor",
+				"ModelContextProtocolEngine"
 			}
 		);
 	}

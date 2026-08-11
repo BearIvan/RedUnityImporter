@@ -4,6 +4,8 @@
 #include "RedUnityImporterSubsystem.h"
 #include "RedUnityYamlParser.h"
 #include "Importer/RedUnityImporter.h"
+#include "Importer/RedUnityNativeImporter.h"
+#include "Serialization/MemoryReader.h"
 
 
 FRedUnityQuat::operator FQuat() const
@@ -176,6 +178,13 @@ void URedUnityObject::YamlSerialize(UStruct* ThisType, void* InContainer, const 
 				IntProperty->SetPropertyValue_InContainer(InContainer, (int64)PropertyValue,ArrayIndex);
 			}
 		}
+		else if (FBoolProperty* BoolProperty = CastField<FBoolProperty>(Property))
+		{
+			if (CheckIsScalar())
+			{
+				BoolProperty->SetPropertyValue_InContainer(InContainer, static_cast<int64>(PropertyValue) != 0, ArrayIndex);
+			}
+		}
 
 		else if (FStrProperty* StrProperty = CastField<FStrProperty>(Property))
 		{
@@ -248,7 +257,7 @@ void URedUnityObject::YamlSerialize(UStruct* ThisType, void* InContainer, const 
 				TArray<uint8> Data = PropertyValue;
 				UScriptStruct::ICppStructOps* TheCppStructOps = StructProperty->Struct->GetCppStructOps();
 				FMemoryReader Ar(Data);
-				TheCppStructOps->Serialize(Ar,StructProperty->ContainerPtrToValuePtr<void>(InContainer,ArrayIndex));
+				TheCppStructOps->Serialize(Ar, StructProperty->ContainerPtrToValuePtr<void>(InContainer, ArrayIndex), nullptr, nullptr);
 			}
 			else
 			{
@@ -285,4 +294,29 @@ UObject* URedUnityObject::Import(URedUnityImporter* InImporter)
 {
 	unimplemented();
 	return nullptr;
+}
+
+UObject* URedUnityObject::ResolveImportedObject()
+{
+	if (ImportedUEObject)
+	{
+		return ImportedUEObject;
+	}
+
+	URedUnityAsset* OwnerAsset = GetTypedOuter<URedUnityAsset>();
+	URedUnityImporterSubsystem* ImporterSubsystem = GetTypedOuter<URedUnityImporterSubsystem>();
+	if (!OwnerAsset || !ImporterSubsystem || !OwnerAsset->Guid.IsValid())
+	{
+		return nullptr;
+	}
+
+	if (URedUnityNativeImporter* Importer = Cast<URedUnityNativeImporter>(
+		ImporterSubsystem->AssetsByGuid.FindRef(OwnerAsset->Guid)))
+	{
+		if (Importer->mainObjectFileID == FiledId)
+		{
+			ImportedUEObject = Importer->LoadOrImport();
+		}
+	}
+	return ImportedUEObject;
 }

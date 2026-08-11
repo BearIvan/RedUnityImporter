@@ -24,6 +24,7 @@ UObject* URedUnityNativeImporter::LoadOrImport()
 		if (URedUnityObject* MainObject = Asset->GetObject<URedUnityObject>(mainObjectFileID))
 		{
 			ImportedObject = MainObject->Import(this);
+			MainObject->SetImportedObject(ImportedObject);
 		}
 	}
 	

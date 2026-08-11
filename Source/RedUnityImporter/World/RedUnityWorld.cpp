@@ -4,8 +4,29 @@
 #include "RedUnityGameObject.h"
 #include "RedUnityPrefabInstance.h"
 #include "Components/RedUnityTransform.h"
+#include "Components/RedUnityUdonBehaviour.h"
+#include "Udon/RedUdonBehaviourComponent.h"
 
-void URedUnityWorld::ImportWorld(UWorld* To)
+URedUnityWorld* URedUnityWorld::FindOrCreateForAsset(URedUnityAsset* Asset)
+{
+	if (!Asset)
+		return nullptr;
+
+	if (URedUnityWorld* SceneRoots = Asset->GetObject<URedUnityWorld>(0x7FFFFFFFFFFFFFFF))
+		return SceneRoots;
+
+	URedUnityWorld* ReconstructedWorld = NewObject<URedUnityWorld>(Asset);
+	for (const TPair<int64, URedUnityObject*>& Pair : Asset->Objects)
+	{
+		URedUnityTransform* Transform = Cast<URedUnityTransform>(Pair.Value);
+		if (Transform && !Transform->m_Father)
+			ReconstructedWorld->m_Roots.Add(Transform);
+	}
+
+	return ReconstructedWorld->m_Roots.IsEmpty() ? nullptr : ReconstructedWorld;
+}
+
+void URedUnityWorld::ImportWorld(UWorld* To, bool bImportVisuals)
 {
 
 		URedUnityPrefabInstance::UnPrefab(this);
@@ -16,22 +37,36 @@ void URedUnityWorld::ImportWorld(UWorld* To)
 	{
 		if (URedUnityTransform* Transform = Cast<URedUnityTransform>(Child))
 		{
-			ImportToWorld(Transform, To);
+			ImportToWorld(Transform, To, bImportVisuals);
 		}
 		
 	}
+
+	if (URedUnityAsset* WorldAsset = GetTypedOuter<URedUnityAsset>())
+	{
+		for (const TPair<int64, URedUnityObject*>& Pair : WorldAsset->Objects)
+		{
+			if (URedUnityUdonBehaviour* UdonBehaviour = Cast<URedUnityUdonBehaviour>(Pair.Value))
+			{
+				if (UdonBehaviour->ImportedComponent)
+				{
+					UdonBehaviour->ResolveImportedReferences(true);
+				}
+			}
+		}
+	}
 }
 
-void URedUnityWorld::ImportToWorld(URedUnityTransform* Transform, UWorld* To)
+void URedUnityWorld::ImportToWorld(URedUnityTransform* Transform, UWorld* To, bool bImportVisuals)
 {
  	if (ensure(Transform->m_GameObject))
 	{
-		Transform->m_GameObject->ImportToWorld(To);
+		Transform->m_GameObject->ImportToWorld(To, bImportVisuals);
 	}
 	
 	for (URedUnityTransform* Child : Transform->m_Children)
 	{
-		ImportToWorld(Child, To);
+		ImportToWorld(Child, To, bImportVisuals);
 	}
 	
 }

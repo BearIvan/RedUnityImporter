@@ -107,9 +107,9 @@ FRedUnityYamlValue::operator FGuid() const
 	{
 		return FGuid();
 	}
-	
+
 	FGuid Guid;
-	FString::ToHexBlob(Scalar,reinterpret_cast<uint8*>(&Guid.A),sizeof(Guid));
+	FString::ToHexBlob(Scalar, reinterpret_cast<uint8*>(&Guid.A), sizeof(Guid));
 	return Guid;
 }
 

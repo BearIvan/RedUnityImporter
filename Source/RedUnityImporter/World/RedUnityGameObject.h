@@ -24,7 +24,10 @@ class REDUNITYIMPORTER_API URedUnityGameObject : public URedUnityObject
 {
 	GENERATED_BODY()
 public:
-	AActor* ImportToWorld(UWorld* To);
+	AActor* ImportToWorld(UWorld* To, bool bImportVisuals = true);
+	bool IsActiveInHierarchy() const;
+	bool IsNavigationStatic() const;
+	bool IsStatic() const;
 	
 	template<typename T> 
 	T* FindComponentByClass() const
@@ -45,6 +48,18 @@ public:
 	
 	UPROPERTY(Transient,meta=(Unity))
 	FString m_Name;
+
+	UPROPERTY(Transient, meta=(Unity))
+	int32 m_Layer = 0;
+
+	UPROPERTY(Transient, meta=(Unity))
+	FString m_TagString = TEXT("Untagged");
+
+	UPROPERTY(Transient, meta=(Unity))
+	int32 m_StaticEditorFlags = 0;
+
+	UPROPERTY(Transient, meta=(Unity))
+	int32 m_IsActive = 1;
 	
 	UPROPERTY(Transient);
 	AActor* ImportedActor = nullptr;

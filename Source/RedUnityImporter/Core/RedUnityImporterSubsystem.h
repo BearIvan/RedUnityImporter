@@ -7,6 +7,7 @@ class URedUnityImporter;
 class URedUnityAsset;
 class URedUnityObject;
 struct FRedUnityMeshLODGroupImportData;
+struct FRedUnityYamlValue;
 
 
 
@@ -37,13 +38,19 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void RefreshClassesIfNecessary();
 	
-	UFUNCTION(BlueprintCallable)
-	URedUnityObject* NewObject(URedUnityAsset* AssetOwner,int64 ClassID,int64 FileId = 0);
+	URedUnityObject* NewObject(
+		URedUnityAsset* AssetOwner,
+		int64 ClassID,
+		int64 FileId = 0,
+		const FRedUnityYamlValue* SerializedObject = nullptr);
 	
 	UObject* LoadOrImport(const FRedUnityAssetReference& Reference);
 	
 	UPROPERTY(Transient,BlueprintReadOnly)
 	TMap<int64,TSubclassOf<URedUnityObject>> Classes;
+
+	UPROPERTY(Transient)
+	TMap<FString,TSubclassOf<URedUnityObject>> ScriptClasses;
 	
 	UPROPERTY(Transient,BlueprintReadOnly)
 	TMap<FString,TSubclassOf<URedUnityImporter>> ImporterClasses;
@@ -58,4 +65,5 @@ public:
 	TMap<FGuid,URedUnityImporter*> AssetsByGuid;
 private:
 	TSet<int64> UnknownClasses;
+	TSet<FString> UnknownScriptGuids;
 };

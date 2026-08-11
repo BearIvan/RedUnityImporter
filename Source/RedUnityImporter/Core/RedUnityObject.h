@@ -89,6 +89,12 @@ public:
 	virtual void		YamlSerialize	(const FRedUnityYamlValue& From);
 	virtual void		YamlSerialize	(UStruct* ThisType, void* InContainer, const FRedUnityYamlValue& From);
 	virtual UObject*	Import			(class URedUnityImporter* InImporter);
+	virtual UObject*	ResolveImportedObject();
+
+	void SetImportedObject(UObject* InObject)
+	{
+		ImportedUEObject = InObject;
+	}
 
 public:
 	UPROPERTY(Transient,meta=(Unity))
@@ -102,4 +108,7 @@ public:
 	
 	UPROPERTY(Transient)
 	int64 FiledId = INDEX_NONE;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UObject> ImportedUEObject;
 };

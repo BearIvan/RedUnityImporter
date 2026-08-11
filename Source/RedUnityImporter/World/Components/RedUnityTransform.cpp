@@ -41,6 +41,7 @@ void URedUnityTransform::ImportComponent(AActor* Parent)
 	}
 
 	ImportedComponent = Component;
+	SetImportedObject(ImportedComponent);
 
 	ImportedComponent->Modify();
 

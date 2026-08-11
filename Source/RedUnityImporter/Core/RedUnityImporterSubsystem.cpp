@@ -11,6 +11,7 @@
 void URedUnityImporterSubsystem::Clear()
 {
 	UnknownClasses.Empty();
+	UnknownScriptGuids.Empty();
 	Classes.Empty();
 	ImporterClasses.Empty();
 	ProjectPath.Empty();
@@ -22,7 +23,9 @@ void URedUnityImporterSubsystem::Clear()
 void URedUnityImporterSubsystem::RefreshClasses()
 {
 	UnknownClasses.Empty();
+	UnknownScriptGuids.Empty();
 	Classes.Empty();
+	ScriptClasses.Empty();
 	// {
 	//      FARFilter Filter;
 	//      Filter.ClassPaths.Add(UBlueprint::StaticClass()->GetClassPathName());
@@ -57,6 +60,15 @@ void URedUnityImporterSubsystem::RefreshClasses()
 		if (LibraryClass->HasMetaData(TEXT("UnityClassId")))
 		{
 			Classes.Add(LibraryClass->GetIntMetaData(TEXT("UnityClassId")), LibraryClass);
+		}
+		if (LibraryClass->HasMetaData(TEXT("UnityScriptGuid")))
+		{
+			FString ScriptGuid = LibraryClass->GetMetaData(TEXT("UnityScriptGuid"));
+			ScriptGuid.ToLowerInline();
+			if (ScriptGuid.Len() == 32)
+			{
+				ScriptClasses.Add(ScriptGuid, LibraryClass);
+			}
 		}
 		if (LibraryClass->HasMetaData(TEXT("UnityImporter")))
 		{
@@ -121,10 +133,10 @@ void URedUnityImporterSubsystem::ImportWorld(const FString& FileName)
 	}
 	
 	
-	URedUnityWorld* UnityWorld =  WorldAsset->GetObject<URedUnityWorld>(0x7FFFFFFFFFFFFFFF);
+	URedUnityWorld* UnityWorld = URedUnityWorld::FindOrCreateForAsset(WorldAsset);
 	if (!UnityWorld)
 	{
-		UE_LOG(LogRedUnityImporter, Log, TEXT("Cant find SceneRoots in %s"), *FileName);
+		UE_LOG(LogRedUnityImporter, Log, TEXT("Cant find or reconstruct SceneRoots in %s"), *FileName);
 		return;
 	}
 	
@@ -245,22 +257,62 @@ void URedUnityImporterSubsystem::RefreshClassesIfNecessary()
 	}
 }
 
-URedUnityObject* URedUnityImporterSubsystem::NewObject(URedUnityAsset* AssetOwner, int64 ClassId, int64 FileId)
+URedUnityObject* URedUnityImporterSubsystem::NewObject(
+	URedUnityAsset* AssetOwner,
+	int64 ClassId,
+	int64 FileId,
+	const FRedUnityYamlValue* SerializedObject)
 {
-	if (UnknownClasses.Contains(ClassId))
+	if (ClassId != 114 && UnknownClasses.Contains(ClassId))
 	{
 		return nullptr;
 	}
 
-	if (TSubclassOf<URedUnityObject>* Class = Classes.Find(ClassId))
+	TSubclassOf<URedUnityObject> ObjectClass;
+	FString ScriptGuid;
+	if (ClassId == 114 && SerializedObject && SerializedObject->Has(TEXT("m_Script")))
 	{
-		URedUnityObject* UnityObject = ::NewObject<URedUnityObject>(AssetOwner, *Class);
+		const FRedUnityYamlValue& ScriptReference = (*SerializedObject)[TEXT("m_Script")];
+		if (ScriptReference.Has(TEXT("guid")))
+		{
+			ScriptGuid = ScriptReference[TEXT("guid")].Scalar;
+			ScriptGuid.ToLowerInline();
+			if (UnknownScriptGuids.Contains(ScriptGuid))
+			{
+				return nullptr;
+			}
+			ObjectClass = ScriptClasses.FindRef(ScriptGuid);
+		}
+	}
+	else
+	{
+		ObjectClass = Classes.FindRef(ClassId);
+	}
+
+	if (ObjectClass)
+	{
+		URedUnityObject* UnityObject = ::NewObject<URedUnityObject>(AssetOwner, ObjectClass);
 		AssetOwner->Objects.Add(FileId, UnityObject);
 		UnityObject->FiledId = FileId;
 		return UnityObject;
 	}
 
-	UnknownClasses.Add(ClassId);
+	if (ClassId != 114)
+	{
+		UnknownClasses.Add(ClassId);
+	}
+	else if (!ScriptGuid.IsEmpty())
+	{
+		UnknownScriptGuids.Add(ScriptGuid);
+		UE_LOG(
+			LogRedUnityImporter,
+			Warning,
+			TEXT("Unknown Unity MonoBehaviour script %s (FileID %lld) while importing asset %s"),
+			*ScriptGuid,
+			FileId,
+			AssetOwner ? *AssetOwner->GetName() : TEXT("<null>"));
+		return nullptr;
+	}
 
 	UE_LOG(
 		LogRedUnityImporter,

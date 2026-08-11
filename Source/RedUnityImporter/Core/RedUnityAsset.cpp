@@ -32,7 +32,7 @@ void URedUnityAsset::YamlSerialize(const FRedUnityYamlValue& From)
 	
 	for (const auto &[Key,Value] : From.ObjectByID)
 	{
-		if (URedUnityObject* Object = ImporterSubsystem->NewObject(this,Value->ClassId,Key))
+		if (URedUnityObject* Object = ImporterSubsystem->NewObject(this, Value->ClassId, Key, Value.Get()))
 		{
 			Objects2Values.Add(Object,Value.Get());
 		}

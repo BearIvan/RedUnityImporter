@@ -2,3 +2,11 @@
 /Intermediate
 *.pdb
 *.obj
+/.agents
+/.codex
+/.idea
+/Docs/Private
+/Saved
+/Docs/Scripts/Private
+/.shader-compile-check
+/.codex-tools

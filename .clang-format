@@ -1,0 +1,96 @@
+# Formatting reference:
+#   Source/ChernobylSandbox/Entities/Pawns/Creature/RbmkCreatureBase.h
+#   Source/ChernobylSandbox/Entities/Pawns/Creature/RbmkCreatureBase.cpp
+#
+# clang-format preserves member order; it cannot enforce the semantic layout.
+# Keep classes ordered manually as follows:
+#   1. Native C++ declarations.
+#   2. Unreal-reflected declarations (UFUNCTION/UPROPERTY).
+# Within both blocks use public -> protected -> private, and put functions
+# before variables in every access section.
+
+---
+Language: Cpp
+BasedOnStyle: LLVM
+
+# Unreal/ChernobylSandbox indentation and brace style.
+UseTab: Always
+TabWidth: 4
+IndentWidth: 4
+ContinuationIndentWidth: 4
+AccessModifierOffset: -4
+BreakBeforeBraces: Allman
+IndentCaseLabels: false
+IndentPPDirectives: None
+
+# The reference code keeps long UE declarations on one line.
+ColumnLimit: 0
+BinPackArguments: false
+BinPackParameters: false
+
+# Align runs of declarations while preserving intentional blank-line groups.
+AlignConsecutiveDeclarations:
+  Enabled: true
+  AcrossEmptyLines: false
+  AcrossComments: false
+  AlignFunctionDeclarations: true
+  AlignFunctionPointers: true
+  PadOperators: true
+AlignConsecutiveAssignments:
+  Enabled: true
+  AcrossEmptyLines: false
+  AcrossComments: false
+  AlignCompound: false
+  PadOperators: true
+AlignOperands: Align
+AlignAfterOpenBracket: Align
+
+# Pointer/reference spelling used by the reference files and Unreal code.
+DerivePointerAlignment: false
+PointerAlignment: Left
+ReferenceAlignment: Left
+SpaceBeforeParens: ControlStatements
+SpaceBeforeAssignmentOperators: true
+SpaceAfterCStyleCast: false
+SpacesInAngles: Never
+SpacesInParentheses: false
+SpacesInSquareBrackets: false
+
+# Preserve hand-authored include and declaration grouping.
+SortIncludes: Never
+IncludeBlocks: Preserve
+SortUsingDeclarations: Never
+EmptyLineBeforeAccessModifier: LogicalBlock
+EmptyLineAfterAccessModifier: Never
+MaxEmptyLinesToKeep: 1
+KeepEmptyLinesAtTheStartOfBlocks: false
+
+# Do not rewrite comments or aggressively collapse control flow.
+ReflowComments: false
+AllowShortBlocksOnASingleLine: Empty
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortEnumsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortLambdasOnASingleLine: All
+
+# Unreal reflection and generated-body macros are complete statements. This
+# keeps them on their own lines instead of merging them with declarations.
+StatementMacros:
+  - UCLASS
+  - USTRUCT
+  - UENUM
+  - UINTERFACE
+  - UFUNCTION
+  - UPROPERTY
+  - GENERATED_BODY
+  - GENERATED_UCLASS_BODY
+  - GENERATED_USTRUCT_BODY
+TypenameMacros:
+  - TSubclassOf
+
+FixNamespaceComments: false
+Cpp11BracedListStyle: true
+Standard: Latest
+...

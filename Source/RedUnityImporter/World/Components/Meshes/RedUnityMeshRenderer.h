@@ -17,6 +17,9 @@ public:
 	
 	UPROPERTY(Transient, meta=(Unity))
 	URedUnityGameObject* m_GameObject = nullptr;
+
+	UPROPERTY(Transient, meta=(Unity))
+	int32 m_Enabled = 1;
 	
 	UPROPERTY(Transient)
 	UStaticMeshComponent* ImportedComponent = nullptr;
